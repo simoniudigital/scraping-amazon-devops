@@ -101,3 +101,10 @@ def test_escapa_html(carpeta_datos):
     ruta.write_text(json.dumps(producto), encoding="utf-8")
     html = create_app(Config(data_dir=carpeta_datos)).test_client().get("/").get_data(as_text=True)
     assert "<script>alert(1)" not in html
+
+
+def test_version_sale_del_archivo_version():
+    from app.config import RAIZ, Config
+    esperado = (RAIZ / "VERSION").read_text(encoding="utf-8").strip()
+    assert Config().version == esperado
+    assert esperado.count(".") == 2

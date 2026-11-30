@@ -18,7 +18,7 @@ RUN useradd --create-home --uid 10001 app
 COPY requirements-app.txt .
 RUN pip install -r requirements-app.txt
 
-COPY gunicorn.conf.py wsgi.py ./
+COPY VERSION gunicorn.conf.py wsgi.py ./
 COPY app/ app/
 COPY data/*.json data/
 

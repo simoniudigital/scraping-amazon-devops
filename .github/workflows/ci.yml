@@ -69,7 +69,7 @@ jobs:
       - name: Ejecutar contenedor como en producción
         run: |
           docker run --detach --name app --publish 8000:10000 \
-            --env APP_VERSION=ci --env GIT_COMMIT=${{ github.sha }} scraping-app:ci
+            --env GIT_COMMIT=${{ github.sha }} scraping-app:ci
       - name: Esperar a que /salud responda
         run: |
           for intento in $(seq 1 30); do
@@ -81,7 +81,7 @@ jobs:
       - name: Pruebas de humo de los endpoints
         run: |
           set -euo pipefail
-          curl -sf http://localhost:8000/salud | jq -e '.estado == "ok" and .commit == "${{ github.sha }}"'
+          curl -sf http://localhost:8000/salud | jq -e --arg v "$(cat VERSION)" '.estado == "ok" and .commit == "${{ github.sha }}" and .version == $v'
           curl -sf http://localhost:8000/api/producto | jq -e '.titulo and .precio > 0'
           curl -sf http://localhost:8000/api/metodos | jq -e 'length == 3'
           curl -sf "http://localhost:8000/api/resenas?min_estrellas=4" | jq -e '.total >= 0'
