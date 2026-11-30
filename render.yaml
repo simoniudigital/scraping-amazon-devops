@@ -1,0 +1,31 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Infraestructura como código para Render (Blueprint).
+# Render lee este archivo al crear el servicio desde el repositorio y aplica la
+# misma configuración cada vez: tipo de servicio, plan, región, health check y
+# variables de entorno. Así el entorno de producción queda versionado en Git.
+# ─────────────────────────────────────────────────────────────────────────────
+services:
+  - type: web
+    name: scraping-amazon-devops
+    runtime: docker                 # construye con el Dockerfile del repositorio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: virginia                # región de Render más cercana a Colombia
+    branch: main                    # solo se despliega la rama estable
+    healthCheckPath: /salud         # Render no envía tráfico a una versión que no responda aquí
+    # El despliegue lo dispara GitHub Actions (deploy.yml) por deploy hook,
+    # solo después de que pasen las pruebas; Render no despliega por su cuenta.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_VERSION
+        value: 1.2.0
+      - key: LOG_LEVEL
+        value: info
+      - key: WEB_CONCURRENCY          # procesos de gunicorn
+        value: "2"
+      - key: GUNICORN_THREADS         # hilos por proceso
+        value: "2"
+      # PORT y RENDER_GIT_COMMIT los define Render automáticamente
