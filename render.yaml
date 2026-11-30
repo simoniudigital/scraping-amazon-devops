@@ -20,12 +20,11 @@ services:
     envVars:
       - key: APP_ENV
         value: production
-      - key: APP_VERSION
-        value: 1.2.1
       - key: LOG_LEVEL
         value: info
       - key: WEB_CONCURRENCY          # procesos de gunicorn
         value: "2"
       - key: GUNICORN_THREADS         # hilos por proceso
         value: "2"
-      # PORT y RENDER_GIT_COMMIT los define Render automáticamente
+      # PORT y RENDER_GIT_COMMIT los define Render automáticamente.
+      # La versión no va aquí: está en el archivo VERSION del código (viaja en la imagen).

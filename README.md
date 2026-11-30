@@ -128,12 +128,14 @@ curl https://scraping-amazon-devops.onrender.com/api/resenas?min_estrellas=5
 | Variable | Uso | Por defecto |
 |---|---|---|
 | `APP_ENV` | `development` / `production` | `development` |
-| `APP_VERSION` | Versión mostrada en `/salud` y en la cabecera `X-App-Version` | `dev` |
 | `LOG_LEVEL` | Nivel de logs | `INFO` |
 | `DATA_DIR` | Carpeta con los JSON de los scrapers | `data/` |
 | `PORT` | Puerto de gunicorn (lo define Render) | `10000` |
 | `WEB_CONCURRENCY` / `GUNICORN_THREADS` | Procesos e hilos de gunicorn (escalado vertical) | `2` / `2` |
 | `RENDER_GIT_COMMIT` | Commit desplegado (lo define Render; en CI se usa `GIT_COMMIT`) | `local` |
+
+La **versión** no es una variable de entorno: está en el archivo [`VERSION`](VERSION), viaja dentro de la imagen
+y se muestra en `/salud` y en la cabecera `X-App-Version`. El CD comprueba que producción reporte esa versión.
 
 ### Scrapers y pruebas
 
@@ -200,7 +202,7 @@ El servicio se define como código en [`render.yaml`](render.yaml) (Blueprint):
 | `branch` | `main` | Solo se despliega la rama estable. |
 | `healthCheckPath` | `/salud` | Render no envía tráfico a una versión que no responde. |
 | `autoDeployTrigger` | `off` | El despliegue lo dispara GitHub Actions **después** de que pasan las pruebas. |
-| `envVars` | `APP_ENV`, `APP_VERSION`, `LOG_LEVEL`, `WEB_CONCURRENCY`, `GUNICORN_THREADS` | Configuración de producción versionada en Git. |
+| `envVars` | `APP_ENV`, `LOG_LEVEL`, `WEB_CONCURRENCY`, `GUNICORN_THREADS` | Configuración de producción versionada en Git. |
 
 Pasos para reproducir el despliegue:
 
@@ -224,7 +226,7 @@ de `ghcr.io` se puede ejecutar en cualquier otro proveedor de contenedores.
 | `datos/actualizacion-automatica` | La crea el workflow programado de extracción. |
 
 Commits en imperativo con cuerpo explicativo; fusión con *merge commit* para conservar el historial de cada pull request.
-Versiones: 1.0 (EA2), 1.1, 1.1.1 y 1.2.x (EA3).
+Versiones: 1.0 (EA2), 1.1, 1.1.1 y 1.2.x (EA3); la versión actual está en `VERSION`.
 
 ## 9. Ética y limitaciones
 
