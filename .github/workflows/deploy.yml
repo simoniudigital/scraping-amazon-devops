@@ -1,18 +1,27 @@
-# Despliegue continuo: todo lo que llega a main se prueba, se construye y se publica en GitHub Pages.
-name: CD - GitHub Pages
+# ─────────────────────────────────────────────────────────────────────────────
+# CD — Despliegue continuo
+# Cada push a main (la fusión de un pull request de versión) recorre:
+#
+#   ci ──┬── construir-sitio ── desplegar-pages      (tablero estático, GitHub Pages)
+#        ├── imagen ─────────────────────────────────  (imagen Docker versionada en GHCR)
+#        └── desplegar-render ── (verificación)        (aplicación web, Render)
+#
+# Nada se publica si CI falla. El despliegue en Render se confirma consultando
+# /salud hasta que el servicio reporte el mismo commit que se acaba de fusionar.
+# ─────────────────────────────────────────────────────────────────────────────
+name: CD
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+  workflow_dispatch:          # permite volver a desplegar a mano desde la pestaña Actions
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
+# Un despliegue a la vez; si llega otro push, espera a que termine el actual
 concurrency:
-  group: pages
+  group: despliegue-produccion
   cancel-in-progress: false
 
 jobs:
@@ -20,8 +29,9 @@ jobs:
     name: Integración continua
     uses: ./.github/workflows/ci.yml
 
-  construir:
-    name: Construir tablero
+  # ── GitHub Pages: tablero estático (EA2) ──────────────────────────────────
+  construir-sitio:
+    name: Construir tablero estático
     runs-on: ubuntu-latest
     needs: ci
     steps:
@@ -38,13 +48,83 @@ jobs:
         with:
           path: public
 
-  desplegar:
+  desplegar-pages:
     name: Publicar en GitHub Pages
     runs-on: ubuntu-latest
-    needs: construir
+    needs: construir-sitio
+    permissions:
+      pages: write            # publicar en Pages
+      id-token: write         # autenticación OIDC con Pages, sin tokens guardados
     environment:
       name: github-pages
       url: ${{ steps.despliegue.outputs.page_url }}
     steps:
       - id: despliegue
         uses: actions/deploy-pages@v5
+
+  # ── Imagen Docker versionada (GitHub Container Registry) ──────────────────
+  imagen:
+    name: Publicar imagen en GHCR
+    runs-on: ubuntu-latest
+    needs: ci
+    permissions:
+      packages: write         # el GITHUB_TOKEN puede subir la imagen al registro
+    env:
+      IMAGEN: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Iniciar sesión en ghcr.io con el token del workflow
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Construir con dos etiquetas (commit y latest)
+        run: |
+          docker build \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --tag "$IMAGEN:${{ github.sha }}" --tag "$IMAGEN:latest" .
+      - name: Subir imagen
+        run: docker push --all-tags "$IMAGEN"
+
+  # ── Render: aplicación web en producción ──────────────────────────────────
+  desplegar-render:
+    name: Desplegar en Render
+    runs-on: ubuntu-latest
+    needs: ci
+    # Se omite hasta que el servicio exista y la variable RENDER_URL esté configurada
+    if: vars.RENDER_URL != ''
+    environment:
+      name: produccion
+      url: ${{ vars.RENDER_URL }}
+    env:
+      URL: ${{ vars.RENDER_URL }}
+    steps:
+      - name: Disparar el despliegue (deploy hook de Render)
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}   # secreto: nunca aparece en los logs
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Falta el secreto RENDER_DEPLOY_HOOK_URL (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          curl --silent --show-error --fail --request POST "$HOOK"
+
+      - name: Esperar a que Render publique este commit
+        # Render construye la imagen y cambia el tráfico solo cuando /salud responde.
+        # El plan gratuito puede tardar en construir y en "despertar" el servicio.
+        timeout-minutes: 15
+        run: |
+          while true; do
+            commit=$(curl --silent --max-time 60 "$URL/salud" | jq -r '.commit // empty' || true)
+            echo "$(date +%T) commit en producción: ${commit:-sin respuesta}"
+            [ "$commit" = "${{ github.sha }}" ] && break
+            sleep 20
+          done
+
+      - name: Pruebas de humo en producción
+        run: |
+          set -euo pipefail
+          curl -sf "$URL/salud" | jq -e '.estado == "ok" and .entorno == "production"'
+          curl -sf "$URL/api/producto" | jq -e '.titulo and .precio > 0'
+          curl -sf "$URL/api/metodos" | jq -e 'length == 3'
+          curl -sf "$URL/api/resenas?min_estrellas=5" | jq -e '.total >= 0'
+          curl -sf "$URL/" | grep -q "Distribución de estrellas"
+          echo "Producción verificada: $URL (commit ${{ github.sha }})"

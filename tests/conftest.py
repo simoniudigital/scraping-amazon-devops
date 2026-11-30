@@ -5,6 +5,7 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "scraping"))
+sys.path.insert(0, str(RAIZ))  # paquete app/
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

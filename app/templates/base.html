@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Scraping Amazon{% endblock %}</title>
+  <meta name="description" content="Aplicación web con los resultados del web scraping de un artículo de Amazon.">
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilos.css') }}">
+</head>
+<body>
+  {% block contenido %}{% endblock %}
+  <footer>
+    Programación para Análisis de Datos · IU Digital ·
+    entorno <strong>{{ config.entorno }}</strong> · versión {{ config.version }} ·
+    commit <a href="https://github.com/simoniudigital/scraping-amazon-devops/commit/{{ config.commit }}">{{ config.commit[:7] }}</a> ·
+    <a href="/api/">API</a> · <a href="https://github.com/simoniudigital/scraping-amazon-devops">repositorio</a>
+  </footer>
+</body>
+</html>

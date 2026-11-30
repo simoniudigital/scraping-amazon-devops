@@ -1,0 +1,16 @@
+# Solo entra a la imagen lo que necesita la app: app/, data/*.json, wsgi.py, gunicorn.conf.py
+.git
+.github
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+docs
+notebooks
+public
+scraping
+tests
+data/*.png
+data/*.csv
+data/*.html
+*.md
