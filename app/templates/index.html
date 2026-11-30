@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block titulo %}{{ producto.titulo }} · Scraping Amazon{% endblock %}
+{% block contenido %}
+<header>
+  <div class="cont">
+    <small>Web scraping · {{ producto.categoria or "" }}</small>
+    <h1>{{ producto.titulo }}</h1>
+    <p>Tienda {{ producto.tienda or "—" }} · ASIN {{ producto.asin }} ·
+      <a href="https://www.amazon.com/dp/{{ producto.asin }}">ver en Amazon</a></p>
+  </div>
+</header>
+<main>
+  <section class="kpis">
+    <div class="kpi"><span>Precio</span>
+      <strong>{% if producto.moneda == "USD" %}US${{ "%.2f"|format(producto.precio) }}{% else %}${{ "{:,.0f}".format(producto.precio).replace(",", ".") }}{% endif %}</strong>
+      {{ producto.moneda or "" }}</div>
+    <div class="kpi"><span>Calificación</span><strong>{{ producto.calificacion }}</strong> / 5</div>
+    <div class="kpi"><span>Calificaciones</span><strong>{{ producto.num_calificaciones }}</strong></div>
+    <div class="kpi"><span>Disponibilidad</span><strong class="ok">{{ producto.disponibilidad or "—" }}</strong></div>
+  </section>
+
+  <div class="grid">
+    <section class="tarjeta">
+      <h2>Distribución de estrellas</h2>
+      {% for estrellas in "54321" %}
+        {% set pct = producto.histograma_pct.get(estrellas, 0) %}
+        <div class="fila"><span>{{ estrellas }} estrellas</span>
+          <div class="pista"><div class="relleno" style="width:{{ pct }}%"></div></div><b>{{ pct }} %</b></div>
+      {% endfor %}
+    </section>
+    <section class="tarjeta">
+      <h2>Comparación de los tres métodos</h2>
+      <div class="tabla"><table>
+        <thead><tr><th>Método</th><th>Fuente</th><th>Tiempo</th><th>Campos</th><th>Reseñas</th></tr></thead>
+        <tbody>
+        {% for m in metodos %}
+          <tr><td>{{ m.metodo }}</td><td>{{ m.fuente }}</td><td class="num">{{ "%.1f"|format(m.tiempo_seg) }} s</td>
+            <td class="num">{{ m.campos_completos }}/{{ m.campos_totales }}</td><td class="num">{{ m.resenas }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <section class="tarjeta">
+    <h2>Características del producto</h2>
+    <ul>{% for c in producto.caracteristicas %}<li>{{ c }}</li>{% endfor %}</ul>
+  </section>
+
+  <section class="tarjeta">
+    <div class="cabecera">
+      <h2>Reseñas destacadas <span id="total-resenas"></span></h2>
+      <label>Mínimo de estrellas
+        <select id="filtro-estrellas">
+          {% for n in range(1, 6) %}<option value="{{ n }}">{{ n }}+</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <div id="resenas" aria-live="polite"><p class="suave">Cargando reseñas…</p></div>
+  </section>
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}
