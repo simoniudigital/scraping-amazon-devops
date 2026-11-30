@@ -21,7 +21,7 @@ services:
       - key: APP_ENV
         value: production
       - key: APP_VERSION
-        value: 1.2.0
+        value: 1.2.1
       - key: LOG_LEVEL
         value: info
       - key: WEB_CONCURRENCY          # procesos de gunicorn
