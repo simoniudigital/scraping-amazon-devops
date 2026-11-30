@@ -8,6 +8,7 @@ y procesa la copia del HTML que guardó scraper_beautifulsoup.py (data/pagina_am
 
 Uso:  python scraper_scrapy.py
 """
+import json
 import time
 
 import scrapy
@@ -19,6 +20,11 @@ from comun import SELECTORES as S
 
 def limpio(lista):
     return " ".join(" ".join(lista).split()) or None
+
+
+def primero(selector_padre, selector):
+    """Texto del primer elemento que coincide (Amazon repite algunos data-hook en la misma reseña)."""
+    return limpio(selector_padre.css(selector)[:1].css("::text").getall())
 
 
 class ProductoAmazonSpider(scrapy.Spider):
@@ -48,7 +54,7 @@ class ProductoAmazonSpider(scrapy.Spider):
         yield from self.extraer(response, "en vivo")
 
     def extraer(self, response, fuente):
-        crudo = {campo: limpio(response.css(f"{S[campo]} ::text").getall()) for campo in
+        crudo = {campo: primero(response, S[campo]) for campo in
                  ("precio", "num_calificaciones", "tienda", "disponibilidad", "categoria")}
         # XPath para el título y la calificación (atributo title)
         crudo["titulo"] = response.xpath("normalize-space(//span[@id='productTitle'])").get()
@@ -57,19 +63,29 @@ class ProductoAmazonSpider(scrapy.Spider):
                                     for li in response.css(S["caracteristicas"])]
         crudo["histograma"] = response.css(f"{S['histograma']}::attr(aria-label)").getall()
         crudo["resenas"] = [{
-            "titulo": limpio(r.css(f"{S['resena_titulo']} ::text").getall()),
-            "estrellas": limpio(r.css(f"{S['resena_estrellas']} ::text").getall()),
-            "fecha": limpio(r.css(f"{S['resena_fecha']} ::text").getall()),
-            "texto": limpiar_resena(limpio(r.css(f"{S['resena_texto']} ::text").getall())),
+            "titulo": primero(r, S["resena_titulo"]),
+            "estrellas": primero(r, S["resena_estrellas"]),
+            "fecha": primero(r, S["resena_fecha"]),
+            "texto": limpiar_resena(primero(r, S["resena_texto"])),
         } for r in response.css(S["resena"])]
         yield armar_producto("Scrapy", crudo, time.time() - self.inicio, fuente)
 
 
-if __name__ == "__main__":
+def main():
     salida = DATA_DIR / "producto_scrapy.json"
+    temporal = salida.with_suffix(".tmp.json")
     proceso = CrawlerProcess(settings={
-        "FEEDS": {str(salida): {"format": "json", "encoding": "utf8", "indent": 2, "overwrite": True}},
+        "FEEDS": {str(temporal): {"format": "json", "encoding": "utf8", "indent": 2, "overwrite": True}},
     })
     proceso.crawl(ProductoAmazonSpider)
     proceso.start()
+    # Si Amazon bloqueó la petición no hay ítems: se conservan los datos anteriores
+    if not temporal.exists() or not json.loads(temporal.read_text(encoding="utf-8") or "[]"):
+        temporal.unlink(missing_ok=True)
+        raise SystemExit("Scrapy no obtuvo datos (captcha); se conservan los resultados anteriores.")
+    temporal.replace(salida)
     print("Guardado en", salida)
+
+
+if __name__ == "__main__":
+    main()

@@ -55,3 +55,27 @@ def test_scrapy_con_captcha_no_inventa_datos(html_captcha, tmp_path, monkeypatch
 def test_selenium(ruta_producto):
     from scraper_selenium import scrapear
     verificar(scrapear(headless=True, url=ruta_producto.as_uri(), captura=None))
+
+
+def test_scrapy_no_borra_datos_si_no_hay_items(tmp_path, monkeypatch):
+    import scraper_scrapy
+    anterior = tmp_path / "producto_scrapy.json"
+    anterior.write_text('[{"metodo": "Scrapy"}]', encoding="utf-8")
+    monkeypatch.setattr(scraper_scrapy, "DATA_DIR", tmp_path)
+
+    class ProcesoSinItems:
+        def __init__(self, settings):
+            (ruta,) = settings["FEEDS"]
+            self.ruta = ruta
+
+        def crawl(self, spider):
+            pass
+
+        def start(self):
+            open(self.ruta, "w").write("[]")
+
+    monkeypatch.setattr(scraper_scrapy, "CrawlerProcess", ProcesoSinItems)
+    with pytest.raises(SystemExit, match="captcha"):
+        scraper_scrapy.main()
+    assert anterior.read_text(encoding="utf-8") == '[{"metodo": "Scrapy"}]'
+    assert not (tmp_path / "producto_scrapy.tmp.json").exists()
